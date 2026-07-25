@@ -1,0 +1,527 @@
+// JapanUnlocked — schema
+// Transcribed directly from JapanUnlocked_CMS_Backend_Spec_Layer5.md §2.
+// Every model/field below matches the spec 1:1. Open decisions from the
+// spec's §5 Gaps are called out inline as comments where they'd change
+// this schema — resolve those with the project owner, don't just pick one.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Auth ----------
+// Gaps §5.2: spec defaults to single "admin" role. If a second tier
+// (junior editor: draft-only vs senior editor: publish rights) turns out
+// to be needed, `role` becomes a real enum with permission checks in the
+// app layer rather than this single-value default.
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         String   @default("admin") // enum: admin — single role per Gaps §5.2
+  createdAt    DateTime @default(now()) @map("created_at")
+  lastLoginAt  DateTime? @map("last_login_at")
+
+  uploadedMedia   Media[]
+  contentVersions ContentVersion[]
+
+  @@map("users")
+}
+
+// ---------- Pages & Blocks (modular page builder) ----------
+
+enum PageStatus {
+  draft
+  published
+  scheduled
+}
+
+model Page {
+  id              String     @id @default(cuid())
+  slug            String     @unique
+  title           String
+  metaTitle       String?    @map("meta_title")
+  metaDescription String?    @map("meta_description")
+  ogImage         Media?     @relation(fields: [ogImageId], references: [id])
+  ogImageId       String?    @map("og_image_id")
+  status          PageStatus @default(draft)
+  publishedAt     DateTime?  @map("published_at")
+  locale          String     @default("en")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  blocks PageBlock[]
+
+  @@map("pages")
+}
+
+enum BlockType {
+  hero
+  feature_grid
+  stat_strip
+  trust_strip
+  cta_banner
+  faq_accordion
+  destination_grid
+  team_grid
+  timeline
+  values_grid
+}
+
+model PageBlock {
+  id        String    @id @default(cuid())
+  page      Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  pageId    String    @map("page_id")
+  blockType BlockType @map("block_type")
+  orderIndex Int      @map("order_index")
+  content   Json
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@map("page_blocks")
+  @@index([pageId, orderIndex])
+}
+
+// ---------- Media ----------
+
+model Media {
+  id         String   @id @default(cuid())
+  filename   String
+  url        String
+  altText    String?  @map("alt_text")
+  width      Int?
+  height     Int?
+  format     String   @default("webp")
+  uploadedBy User?    @relation(fields: [uploadedById], references: [id])
+  uploadedById String? @map("uploaded_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  pagesAsOgImage Page[]
+  destinations   Destination[]
+  ryokanImages   RyokanProperty[]
+  itineraryIcons ItineraryStyleTemplate[]
+  affiliateLogos AffiliatePartner[]
+  teamAvatars    TeamMember[]
+
+  @@map("media")
+}
+
+// ---------- Destinations ----------
+
+enum Region {
+  Kanto
+  Kansai
+  Chubu
+  Tohoku
+  Kyushu
+  Hokkaido
+  Shikoku
+}
+
+enum GuideStatus {
+  published
+  coming_soon
+}
+
+model Destination {
+  id              String      @id @default(cuid())
+  slug            String      @unique
+  name            String
+  region          Region
+  isGoldenRoute   Boolean     @default(false) @map("is_golden_route")
+  shortDescription String     @map("short_description")
+  heroImage       Media?      @relation(fields: [heroImageId], references: [id])
+  heroImageId     String?     @map("hero_image_id")
+  guideStatus     GuideStatus @default(coming_soon) @map("guide_status")
+  metaTitle       String?     @map("meta_title")
+  metaDescription String?     @map("meta_description")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  neighbourhoods DestinationNeighbourhood[]
+  highlights     DestinationHighlight[]
+
+  @@map("destinations")
+}
+
+// Gaps §5.8: shared source for BOTH destination guide pages AND the
+// Neighbourhood Matcher tool — do not fork into two tables even though
+// they render in two different places.
+model DestinationNeighbourhood {
+  id            String      @id @default(cuid())
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+  destinationId String      @map("destination_id")
+  name          String
+  description   String
+  tag           String
+  orderIndex    Int         @map("order_index")
+
+  @@map("destination_neighbourhoods")
+}
+
+model DestinationHighlight {
+  id            String      @id @default(cuid())
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+  destinationId String      @map("destination_id")
+  title         String
+  description   String
+  orderIndex    Int         @map("order_index")
+
+  @@map("destination_highlights")
+}
+
+// ---------- Ryokan ----------
+
+enum RyokanTier {
+  budget
+  mid
+  luxury
+}
+
+model RyokanProperty {
+  id                     String     @id @default(cuid())
+  name                   String
+  region                 Region
+  tier                   RyokanTier
+  pricePerPersonPerNight Int        @map("price_per_person_per_night")
+  tattooFriendly         Boolean    @map("tattoo_friendly")
+  description            String
+  image                  Media?     @relation(fields: [imageId], references: [id])
+  imageId                String?    @map("image_id")
+  createdAt              DateTime   @default(now()) @map("created_at")
+  updatedAt              DateTime   @updatedAt @map("updated_at")
+
+  @@map("ryokan_properties")
+}
+
+// ---------- Rail & pass data (tools #1-3) ----------
+
+model RailRoute {
+  id                String   @id @default(cuid())
+  cityFrom          String   @map("city_from")
+  cityTo            String   @map("city_to")
+  unreservedFare    Int      @map("unreserved_fare")
+  greenCarSurcharge Int      @map("green_car_surcharge")
+  nozomiMinutes     Int?     @map("nozomi_minutes")
+  hikariMinutes     Int?     @map("hikari_minutes")
+  kodamaMinutes     Int?     @map("kodama_minutes")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("rail_routes")
+}
+
+enum JrPassClass {
+  ordinary
+  green
+}
+
+model JrPassTier {
+  id           String      @id @default(cuid())
+  durationDays Int         @map("duration_days")
+  class        JrPassClass
+  priceYen     Int         @map("price_yen")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+
+  @@map("jr_pass_tiers")
+}
+
+model RegionalRailPass {
+  id                          String   @id @default(cuid())
+  name                        String
+  region                      String
+  coverageDescription         String   @map("coverage_description")
+  priceByDuration             Json     @map("price_by_duration") // {1,3,5,7}
+  typicalTicketCostByDuration Json     @map("typical_ticket_cost_by_duration")
+  updatedAt                   DateTime @updatedAt @map("updated_at")
+
+  @@map("regional_rail_passes")
+}
+
+// ---------- Tourist tax (tool #5 — flagship accuracy target) ----------
+
+enum TouristTaxRuleType {
+  tiered
+  flat
+  flat_threshold
+  none
+}
+
+model TouristTaxRule {
+  id         String             @id @default(cuid())
+  city       String
+  ruleType   TouristTaxRuleType @map("rule_type")
+  ruleConfig Json               @map("rule_config") // tier breakpoints + amounts
+  updatedAt  DateTime           @updatedAt @map("updated_at")
+
+  @@map("tourist_tax_rules")
+}
+
+// ---------- Seasonal / holiday / festival data ----------
+
+enum ForecastType {
+  sakura
+  koyo
+}
+
+model SeasonalForecast {
+  id             String       @id @default(cuid())
+  type           ForecastType
+  city           String
+  startDate      DateTime     @map("start_date")
+  peakDate       DateTime     @map("peak_date")
+  year           Int
+  lastVerifiedAt DateTime?    @map("last_verified_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@map("seasonal_forecasts")
+}
+
+enum ImpactLevel {
+  severe
+  moderate
+  mild
+}
+
+model HolidayPeriod {
+  id          String      @id @default(cuid())
+  name        String
+  startDate   DateTime    @map("start_date")
+  endDate     DateTime    @map("end_date")
+  impactLevel ImpactLevel @map("impact_level")
+  note        String?
+  year        Int
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  @@map("holiday_periods")
+}
+
+enum FestivalCategory {
+  matsuri
+  fireworks
+  food
+  traditional
+  modern
+}
+
+model FestivalEvent {
+  id          String           @id @default(cuid())
+  name        String
+  month       Int
+  location    String
+  category    FestivalCategory
+  description String
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  @@map("festivals_events")
+}
+
+// ---------- Currency ----------
+// Gaps §5.4: spec flags this as a candidate to replace with a live FX API
+// (e.g. exchangerate.host) instead of manual CRUD — confirm before building
+// the admin panel for this one, it may end up read-only.
+
+model CurrencyRate {
+  id          String   @id @default(cuid())
+  currencyCode String  @map("currency_code")
+  jpyRate     Float    @map("jpy_rate")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("currency_rates")
+}
+
+model CurrencyRateHistorical {
+  id           String @id @default(cuid())
+  currencyCode String @map("currency_code")
+  year         Int
+  rate         Float
+
+  @@map("currency_rates_historical")
+}
+
+// ---------- Day trips ----------
+
+enum BaseCity {
+  Tokyo
+  Kyoto
+  Osaka
+}
+
+model DayTrip {
+  id                String   @id @default(cuid())
+  baseCity          BaseCity @map("base_city")
+  destinationName   String   @map("destination_name")
+  travelTimeMinutes Int      @map("travel_time_minutes")
+  interestCategory  String   @map("interest_category")
+  description       String
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("day_trips")
+}
+
+// ---------- Cost of living ----------
+
+enum HousingType {
+  share
+  studio
+  serviced
+}
+
+model CostOfLivingData {
+  id             String      @id @default(cuid())
+  city           String
+  housingType    HousingType @map("housing_type")
+  rentYen        Int         @map("rent_yen")
+  utilitiesYen   Int         @map("utilities_yen")
+  foodYenByTier  Json        @map("food_yen_by_tier")
+  transportYen   Int         @map("transport_yen")
+  coworkingYen   Int         @map("coworking_yen")
+  miscYenByTier  Json        @map("misc_yen_by_tier")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  @@map("cost_of_living_data")
+}
+
+// ---------- Packing lists ----------
+
+model PackingListItem {
+  id         String @id @default(cuid())
+  categoryKey String @map("category_key")
+  itemText   String @map("item_text")
+  orderIndex Int    @map("order_index")
+
+  @@map("packing_list_items")
+}
+
+// ---------- Itinerary / route templates ----------
+// Gaps §5.5: this is templated content, NOT an LLM call, despite the
+// "AI Itinerary Builder" product name. Don't build inference infra for it.
+
+model ItineraryStyleTemplate {
+  id           String  @id @default(cuid())
+  styleKey     String  @map("style_key")
+  label        String
+  cityRoute    String  @map("city_route")
+  activityPool Json    @map("activity_pool") // array
+  icon         Media?  @relation(fields: [iconId], references: [id])
+  iconId       String? @map("icon_id")
+
+  @@map("itinerary_style_templates")
+}
+
+enum VisitorType {
+  firsttimer
+  repeat
+}
+
+model RouteSplitterTemplate {
+  id          String      @id @default(cuid())
+  visitorType VisitorType @map("visitor_type")
+  title       String
+  tagline     String
+  whyNote     String      @map("why_note")
+  stops       Json        // array of {name, note, pct, order}
+
+  @@map("route_splitter_templates")
+}
+
+// ---------- Affiliate partners (homepage trust strip) ----------
+
+model AffiliatePartner {
+  id         String  @id @default(cuid())
+  name       String
+  logo       Media?  @relation(fields: [logoId], references: [id])
+  logoId     String? @map("logo_id")
+  url        String
+  active     Boolean @default(true)
+  orderIndex Int     @map("order_index")
+
+  @@map("affiliate_partners")
+}
+
+// ---------- About page entities ----------
+
+model TeamMember {
+  id         String  @id @default(cuid())
+  name       String
+  role       String
+  bio        String
+  avatar     Media?  @relation(fields: [avatarId], references: [id])
+  avatarId   String? @map("avatar_id")
+  orderIndex Int     @map("order_index")
+
+  @@map("team_members")
+}
+
+model CompanyValue {
+  id          String @id @default(cuid())
+  title       String
+  description String
+  icon        String
+  orderIndex  Int    @map("order_index")
+
+  @@map("company_values")
+}
+
+model CompanyTimelineEntry {
+  id         String @id @default(cuid())
+  year       Int
+  text       String
+  orderIndex Int    @map("order_index")
+
+  @@map("company_timeline")
+}
+
+// Gaps §5.6: confirm whether stat numbers are hand-typed or should
+// auto-compute from live table counts (e.g. "24 tools live"). The
+// isAutoComputed/autoComputeSource pair below is the spec's proposed
+// mechanism, not a settled decision.
+model CompanyStat {
+  id                String  @id @default(cuid())
+  statNumber        String  @map("stat_number")
+  statLabel         String  @map("stat_label")
+  orderIndex        Int     @map("order_index")
+  isAutoComputed    Boolean @default(false) @map("is_auto_computed")
+  autoComputeSource String? @map("auto_compute_source") // e.g. 'tool_count'
+
+  @@map("company_stats")
+}
+
+// ---------- Newsletter ----------
+
+enum SubscriberStatus {
+  active
+  unsubscribed
+}
+
+model NewsletterSubscriber {
+  id            String           @id @default(cuid())
+  email         String           @unique
+  subscribedAt  DateTime         @default(now()) @map("subscribed_at")
+  status        SubscriberStatus @default(active)
+  sourcePage    String?          @map("source_page")
+  ipHash        String?          @map("ip_hash")
+
+  @@map("newsletter_subscribers")
+}
+
+// ---------- Versioning ----------
+// Generic version history, min. last 5 per entity, applies across every
+// editable table above — apply this last, once other CRUD is stable (§7).
+
+model ContentVersion {
+  id         String   @id @default(cuid())
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  snapshot   Json
+  editedBy   User?    @relation(fields: [editedById], references: [id])
+  editedById String?  @map("edited_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("content_versions")
+  @@index([entityType, entityId])
+}

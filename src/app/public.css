@@ -1,0 +1,158 @@
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.section {
+  padding: 64px 0;
+}
+
+.section-narrow {
+  padding: 48px 0;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--shu-500);
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.h1 {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 5vw, 52px);
+  font-weight: 700;
+  color: var(--ink-900);
+  line-height: 1.1;
+}
+
+.h2 {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 600;
+  color: var(--ink-900);
+  margin-bottom: 8px;
+}
+
+.lede {
+  font-size: 17px;
+  color: var(--graphite-800);
+  opacity: 0.75;
+  max-width: 640px;
+  line-height: 1.6;
+}
+
+.card {
+  background: var(--paper-white);
+  border: 1px solid var(--mist-300);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+}
+
+.grid {
+  display: grid;
+  gap: 20px;
+}
+
+.grid-3 { grid-template-columns: repeat(3, 1fr); }
+.grid-4 { grid-template-columns: repeat(4, 1fr); }
+
+@media (max-width: 900px) {
+  .grid-3, .grid-4 { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 560px) {
+  .grid-3, .grid-4 { grid-template-columns: 1fr; }
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 22px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.btn-shu {
+  background: var(--shu-500);
+  color: var(--paper-100);
+}
+.btn-shu:hover { background: var(--shu-600); }
+
+.btn-outline {
+  border: 1px solid var(--mist-300);
+  color: var(--ink-900);
+}
+
+/* ===== Tool shell — every tool page reuses this ===== */
+.tool-header {
+  background: var(--ink-900);
+  color: var(--paper-100);
+  padding: 48px 0;
+}
+
+.tool-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  margin-top: -32px;
+}
+
+@media (max-width: 860px) {
+  .tool-layout { grid-template-columns: 1fr; }
+}
+
+.tool-panel {
+  background: var(--paper-white);
+  border: 1px solid var(--mist-300);
+  border-radius: var(--radius-lg);
+  padding: 28px;
+}
+
+.tool-output {
+  background: var(--ink-900);
+  color: var(--paper-100);
+  border-radius: var(--radius-lg);
+  padding: 28px;
+}
+
+.tool-field { margin-bottom: 16px; }
+
+.tool-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin-bottom: 6px;
+  opacity: 0.7;
+}
+
+.tool-field input,
+.tool-field select {
+  width: 100%;
+  height: 42px;
+  border: 1px solid var(--mist-300);
+  border-radius: var(--radius-sm);
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.tool-result-num {
+  font-family: var(--font-mono);
+  font-size: 36px;
+  font-weight: 600;
+}
+
+.tool-result-label {
+  font-size: 13px;
+  opacity: 0.7;
+  margin-top: 4px;
+}
