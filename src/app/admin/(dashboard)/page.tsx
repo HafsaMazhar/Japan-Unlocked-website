@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-
+export const dynamic = "force-dynamic";
 const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
 
 function daysAgo(date: Date | null) {

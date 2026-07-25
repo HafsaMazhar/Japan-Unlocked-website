@@ -3,6 +3,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TOOL_ROUTES, TOOL_META } from "@/lib/toolRoutes";
 import { prisma } from "@/lib/prisma";
+export const dynamic = "force-dynamic";
 import "./public.css";
 
 export default async function HomePage() {
